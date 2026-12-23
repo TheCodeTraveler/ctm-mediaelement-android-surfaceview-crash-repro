@@ -4,6 +4,8 @@
 
 The app adds twelve `MediaElement`s, moves them, and removes them right after the next frame, again and again, to hit a rare race quickly. No media is needed.
 
+Reported as [CommunityToolkit/Maui#3591](https://github.com/CommunityToolkit/Maui/issues/3591).
+
 ## Run it
 
 1. Start an Android 9 (API 28) or Android 10 (API 29) emulator.
