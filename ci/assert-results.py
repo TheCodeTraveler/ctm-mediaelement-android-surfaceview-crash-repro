@@ -1,4 +1,4 @@
-"""Green only when SurfaceView crashes on API 27 through 29, and TextureView and Android 12L or later (API 32+) don't."""
+"""Green only when SurfaceView crashes on API 27 through 29, and TextureView and Android 11 or later (API 30+) don't."""
 import pathlib
 import re
 import sys
@@ -20,10 +20,7 @@ for log in sorted(folder.glob('run-*.log')):
 
 crashed = bool(results) and results[-1][0] == 'crash' and results[-1][1].startswith('hwuiTask')
 stayed_up = results == [('done', '-')] * 3
-if view == 'SurfaceView' and api in (30, 31):
-    # The race is in these versions' source too, but it's harder to hit, so either result is fine
-    expected, as_expected = 'a crash on a hwuiTask thread, or none', crashed or stayed_up
-elif view == 'SurfaceView' and api < 30:
+if view == 'SurfaceView' and api < 30:
     expected, as_expected = 'a crash on a hwuiTask thread', crashed
 else:
     expected, as_expected = '3 runs without a crash', stayed_up

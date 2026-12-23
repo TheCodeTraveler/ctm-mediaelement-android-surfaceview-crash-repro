@@ -27,7 +27,7 @@ jobs:
                 api: [27, 28, 29, 30, 31, 32, 36]
                 view: [SurfaceView, TextureView]
                 exclude:
-                    # No crash to avoid on Android 12L and later
+                    # SurfaceView is enough to show that newer versions keep running
                     -   api: 32
                         view: TextureView
                     -   api: 36
