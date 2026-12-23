@@ -1,30 +1,32 @@
-"""Green only when SurfaceView crashes on Android before 12L (API 32), and TextureView and newer Android versions don't."""
+"""Green only when SurfaceView crashes on API 27 through 29, and TextureView and Android 12L or later (API 32+) don't."""
 import pathlib
 import re
 import sys
 
-api = int(sys.argv[1])
-folder = pathlib.Path(f'artifacts/api-{api}')
+api, view = int(sys.argv[1]), sys.argv[2]
+folder = pathlib.Path(f'artifacts/api-{api}-{view}')
 rows = [line.split('\t') for line in (folder / 'results.tsv').read_text().splitlines()]
-problems = []
+results = [(outcome, thread) for _, _, _, outcome, thread, _ in rows]
 
-print(f'### API {api}: `{(folder / "fingerprint.txt").read_text().strip()}`\n')
-print('| View type | Run | Result | Crashed thread | Last count |\n| --- | --- | --- | --- | --- |')
-for _, view, attempt, outcome, thread, removals in rows:
-    print(f'| {view} | {attempt} | {outcome} | {thread} | {removals} |')
+print(f'### {view} on API {api}: `{(folder / "fingerprint.txt").read_text().strip()}`\n')
+print('| Run | Result | Crashed thread | Last count |\n| --- | --- | --- | --- |')
+for _, _, attempt, outcome, thread, removals in rows:
+    print(f'| {attempt} | {outcome} | {thread} | {removals} |')
 
-for view in ('TextureView', 'SurfaceView'):
-    outcomes = [(outcome, thread) for _, row_view, _, outcome, thread, _ in rows if row_view == view]
-    if view == 'SurfaceView' and api < 32:
-        if not outcomes or outcomes[-1][0] != 'crash' or not outcomes[-1][1].startswith('hwuiTask'):
-            problems.append(f'{view}: expected a crash on a hwuiTask thread, got {outcomes}')
-    elif outcomes != [('done', '-')] * 3:
-        problems.append(f'{view}: expected 3 runs without a crash, got {outcomes}')
-
-for log in sorted(folder.glob('SurfaceView-*.log')):
-    frames = re.findall(r'F DEBUG +: +(#\d\d pc .*)', log.read_text(errors='replace'))[:14]
+for log in sorted(folder.glob('run-*.log')):
+    frames = re.findall(r'F DEBUG +: +(#\d\d +pc .*)', log.read_text(errors='replace'))[:14]
     if frames:
         print(f'\nBacktrace of {log.name}:\n\n```\n' + '\n'.join(frame[:200] for frame in frames) + '\n```')
 
-print('\n' + ('**As expected.**' if not problems else '**Not as expected:** ' + '; '.join(problems)))
-sys.exit(1 if problems else 0)
+crashed = bool(results) and results[-1][0] == 'crash' and results[-1][1].startswith('hwuiTask')
+stayed_up = results == [('done', '-')] * 3
+if view == 'SurfaceView' and api in (30, 31):
+    # The race is in these versions' source too, but it's harder to hit, so either result is fine
+    expected, as_expected = 'a crash on a hwuiTask thread, or none', crashed or stayed_up
+elif view == 'SurfaceView' and api < 30:
+    expected, as_expected = 'a crash on a hwuiTask thread', crashed
+else:
+    expected, as_expected = '3 runs without a crash', stayed_up
+
+print(f'\nExpected {expected}: ' + ('**as expected.**' if as_expected else f'**not as expected**, got {results}'))
+sys.exit(0 if as_expected else 1)

@@ -9,12 +9,15 @@ namespace SurfaceViewRemovalRepro;
 
 public class ReproPage : ContentPage
 {
-	const int elementCount = 4;
+	const int elementCount = 12;
+	const int columnCount = 3;
 	const int delayStepCount = 16;
 
 	readonly AbsoluteLayout videoLayout = new() { HeightRequest = 460 };
 	readonly Label statusLabel = new() { Text = "Pick a view type. The app adds, moves and removes MediaElements until you close it." };
 	readonly VerticalStackLayout buttonLayout;
+
+	string runName = "manual";
 
 	public ReproPage()
 	{
@@ -26,11 +29,12 @@ public class ReproPage : ContentPage
 	{
 		base.OnAppearing();
 
-		// CI starts the app with: adb shell am start ... -e view SurfaceView -e seconds 60
+		// CI starts the app with: adb shell am start ... -e view SurfaceView -e seconds 60 -e run 1
 		var intent = Platform.CurrentActivity?.Intent;
 		if (System.Enum.TryParse<AndroidViewType>(intent?.GetStringExtra("view"), out var viewType))
 		{
 			var seconds = double.Parse(intent?.GetStringExtra("seconds") ?? "60", System.Globalization.CultureInfo.InvariantCulture);
+			runName = intent?.GetStringExtra("run") ?? runName;
 			await RemoveMovingMediaElementsAsync(viewType, TimeSpan.FromSeconds(seconds));
 		}
 	}
@@ -69,9 +73,10 @@ public class ReproPage : ContentPage
 			}
 
 			await WaitUntilTheFrameIsDrawnAsync();
-			BusyWait(TimeSpan.FromMicroseconds(250 * (round % delayStepCount)));
+			BusyWait(TimeSpan.FromMicroseconds(100 * (round % delayStepCount)));
 
-			foreach (var mediaElement in mediaElements)
+			// The render thread's helper updates the views one after another, so the last one still waits for its update
+			foreach (var mediaElement in mediaElements.Reverse())
 			{
 				videoLayout.Children.Remove(mediaElement);
 				removalCount++;
@@ -89,13 +94,13 @@ public class ReproPage : ContentPage
 	void Report(string message)
 	{
 		statusLabel.Text = message;
-		Android.Util.Log.Info("SurfaceViewRepro", message);
+		Android.Util.Log.Info("SurfaceViewRepro", $"[{runName}] {message}");
 	}
 
 	static MediaElement CreateMediaElement(AndroidViewType viewType, int index)
 	{
 		var mediaElement = new MediaElement { AndroidViewType = viewType };
-		AbsoluteLayout.SetLayoutBounds(mediaElement, new Rect(0, index * 110, 200, 100));
+		AbsoluteLayout.SetLayoutBounds(mediaElement, new Rect(index % columnCount * 110, index / columnCount * 80, 100, 60));
 		return mediaElement;
 	}
 
